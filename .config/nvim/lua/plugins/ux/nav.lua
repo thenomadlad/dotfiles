@@ -28,6 +28,13 @@ return {
     opts = {
       close_if_last_window = true,
       enable_diagnostics = true,
+      -- keep rust `mod` declarations in sync (nvim has no native rename/delete events)
+      event_handlers = {
+        { event = "file_added", handler = function(path) require("rust_new_file").added(path) end },
+        { event = "file_deleted", handler = function(path) require("rust_new_file").deleted(path) end },
+        { event = "file_renamed", handler = function(a) require("rust_new_file").renamed(a.source, a.destination) end },
+        { event = "file_moved", handler = function(a) require("rust_new_file").renamed(a.source, a.destination) end },
+      },
       -- document_symbols must be listed here; source_selector alone does not load the source
       -- (defaults.lua keeps document_symbols commented out of `sources`).
       sources = {

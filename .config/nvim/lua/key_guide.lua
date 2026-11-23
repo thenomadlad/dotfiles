@@ -473,9 +473,11 @@ local function clear_pending_resume()
 end
 
 local function compute_row(height)
-  local lines_below = vim.fn.line("w$") - vim.fn.line(".")
-  if lines_below < height then return 0 end
-  return math.max(0, vim.o.lines - height - vim.o.cmdheight - 1)
+  -- Sit at the bottom unless the cursor's screen row (0-based) would be under us.
+  local bottom = math.max(0, vim.o.lines - height - vim.o.cmdheight - 1)
+  local cursor = vim.fn.screenpos(0, vim.fn.line("."), vim.fn.col(".")).row - 1
+  if cursor >= bottom then return 0 end
+  return bottom
 end
 
 local function layout_mode(cols)
@@ -672,6 +674,66 @@ local function refresh_panels(children, prefix, vim_mode)
   end
 end
 
+-- ── insert-mode snippet panel ──────────────────────────────────────────────
+-- While a guide session is live, insert/select mode swaps the key panels for
+-- the snippets matching the word before the cursor (plus jump hints inside one).
+
+local SNIPPET_KEYS = {
+  { key = "<Tab>", desc = "next field", group = false },
+  { key = "<C-j>", desc = "add entry / next choice", group = false },
+}
+
+local function in_snippet_mode()
+  local m = vim.fn.mode():sub(1, 1)
+  return (m == "i" or m == "s") and vim.bo.buftype == ""
+end
+
+local function snippet_panel_lines(width, height)
+  local ok, ls = pcall(require, "luasnip")
+  if not ok then return { "  (LuaSnip not loaded)" }, {} end
+
+  local word  = vim.api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1):match("[%w_]*$")
+  local items = {}
+  for _, snips in pairs(ls.available()) do
+    for _, snip in ipairs(snips) do
+      if vim.startswith(snip.trigger, word) then
+        items[#items + 1] = { key = snip.trigger, desc = snip.name, group = false }
+      end
+    end
+  end
+  table.sort(items, function(a, b) return a.key < b.key end)
+
+  local lines, highlights = {}, {}
+  if ls.in_snippet() then
+    lines = render_list_lines(SNIPPET_KEYS, width, #SNIPPET_KEYS, "", { show_header = false })
+    for l = 0, #lines - 1 do
+      highlights[#highlights + 1] = { line = l, cs = 0, ce = -1, group = "KeyGuideHintHardtime" }
+    end
+  end
+  vim.list_extend(lines, render_list_lines(items, width, height - #lines, "snippets " .. word))
+  return lines, highlights
+end
+
+local function show_snippet_panel()
+  local cols = vim.o.columns
+  local h    = math.min(LIST_MAX_WIDE + 2, math.max(1, vim.o.lines - vim.o.cmdheight - 2))
+  local row  = compute_row(h)
+  local size = { position = { row = row, col = 0 }, size = { width = cols, height = h } }
+
+  if panels.mode ~= "snippets" then
+    close_panels()
+    local p = make_popup()
+    panels.layout = Layout(vim.tbl_extend("force", { relative = "editor" }, size),
+      Layout.Box({ Layout.Box(p, { grow = 1 }) }, { dir = "row" }))
+    panels.layout:mount()
+    panels.list1 = p; panels.mode = "snippets"
+  elseif row ~= panels.row or h ~= panels.height then
+    panels.layout:update(size)
+  end
+  panels.height = h; panels.row = row
+  fill_popup(panels.list1, snippet_panel_lines(cols, h))
+end
+
 -- ── public API ─────────────────────────────────────────────────────────────
 
 --- Open the key guide for `initial_prefix` and enter a blocking input loop.
@@ -746,11 +808,23 @@ function M.start(mode, initial_prefix)
 
       clear_pending_resume()
 
-      -- Hide panels when the fed keys put us into insert / cmdline / fzf / etc.
+      -- Insert/select in a file buffer shows snippets; cmdline / fzf / etc. hide the panels.
       vim.api.nvim_create_autocmd("ModeChanged", {
         group = RESUME_AUGROUP,
         callback = function()
-          if vim.fn.mode() ~= "n" then close_panels() end
+          if in_snippet_mode() then
+            show_snippet_panel()
+          elseif panels.mode == "snippets" and vim.fn.mode():match("^[vV\22]") then
+            -- LuaSnip selects placeholders via <Esc>v…<C-g>; remounting mid-way drops select mode
+          elseif vim.fn.mode() ~= "n" then
+            close_panels()
+          end
+        end,
+      })
+      vim.api.nvim_create_autocmd({ "TextChangedI", "CursorMovedI" }, {
+        group = RESUME_AUGROUP,
+        callback = function()
+          if panels.mode == "snippets" and in_snippet_mode() then show_snippet_panel() end
         end,
       })
 

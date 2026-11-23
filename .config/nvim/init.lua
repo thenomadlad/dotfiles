@@ -1,5 +1,6 @@
 require "settings"
 require "lazy_plugins"
+require "rust_new_file"
 
 -- auto twilight
 vim.api.nvim_create_autocmd("FileType", {
@@ -10,3 +11,4 @@ vim.api.nvim_create_autocmd("FileType", {
     if ok and parser then require("twilight").enable() end
   end,
 })
+
