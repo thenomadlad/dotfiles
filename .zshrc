@@ -122,7 +122,8 @@ wopen_nvim() {
 wopen_claude() {
   local subcmd
   if [[ -x "$(command -v claude)" ]]; then
-    subcmd="claude agents"  # agent view: dispatch and watch background sessions
+    # agent view for this project only; the pane's own zsh expands $PWD (it starts in this dir)
+    subcmd='claude agents --cwd "$PWD"'
   elif [[ -x "$(command -v agent)" ]]; then
     subcmd="agent"
   else
