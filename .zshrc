@@ -122,7 +122,7 @@ wopen_nvim() {
 wopen_claude() {
   local subcmd
   if [[ -x "$(command -v claude)" ]]; then
-    subcmd="claude"
+    subcmd="claude agents"  # agent view: dispatch and watch background sessions
   elif [[ -x "$(command -v agent)" ]]; then
     subcmd="agent"
   else
@@ -131,7 +131,7 @@ wopen_claude() {
   _split_pane top 50 zsh -c "while true; do ${subcmd}; echo '${subcmd} exited, restarting in 2s... (Ctrl-C to stop)'; sleep 2; done"
 }
 
-# Inside WezTerm or tmux: nvim left, claude/agent top-right, shell bottom-right ($PWD).
+# Inside WezTerm or tmux: nvim left, claude agents (or agent) top-right, shell bottom-right ($PWD).
 wproj() {
   wopen_nvim
   wopen_claude
