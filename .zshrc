@@ -137,8 +137,14 @@ wopen_claude() {
   _split_pane top 50 zsh -c "while true; do ${subcmd}; echo '${subcmd} exited, restarting in 2s... (Ctrl-C to stop)'; sleep 2; done"
 }
 
-# Inside tmux: nvim left, claude agents (or agent) top-right, shell bottom-right ($PWD).
+# nvim left, claude agents (or agent) top-right, shell bottom-right ($PWD). Outside tmux, open a
+# tmux session named after this directory and lay it out there; if it exists, attach to it.
 wproj() {
+  if [[ -z $TMUX ]]; then
+    # ponytail: named by basename only, so two projects with the same name share one session
+    tmux new-session -A -s "${${PWD:t}//[.:]/_}" -c "$PWD" zsh -ic 'wproj; exec zsh -i'
+    return
+  fi
   wopen_nvim
   wopen_claude
 }
