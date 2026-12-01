@@ -96,27 +96,32 @@ alias ls='ls --color'
 alias du=dust
 # MagicDNS name: the bare 'superbench' resolves to the LAN first
 # -u: a non-login ssh command has no LANG there, and tmux would draw non-ASCII as '_'
-alias superbench='ssh -t aditya@superbench.taildc84ad.ts.net tmux -u new-session -A -s main'
-
-# Split this pane in tmux when inside tmux (superbench over ssh), else in WezTerm.
-# Usage: _split_pane left|right|top|bottom <percent or ''> [command...]
-_split_pane() {
-  local dir=$1 size=$2
-  shift 2
-  local -a opts=()
+# Inside tmux, this terminal leaves the local session (it keeps running, detached) and becomes
+# the remote one, so tmux never runs inside tmux. The terminal closes when ssh ends.
+superbench() {
+  local -a cmd=(ssh -t aditya@superbench.taildc84ad.ts.net tmux -u new-session -A -s main)
   if [[ -n $TMUX ]]; then
-    local -A flag=(left -hb right -h top -vb bottom -v)
-    [[ -n $size ]] && opts=(-l "$size%")
-    tmux split-window $flag[$dir] $opts -t "$TMUX_PANE" -c "$PWD" "$@"
+    tmux detach-client -E "${(j: :)${(q)cmd}}"
   else
-    [[ -n $size ]] && opts=(--percent "$size")
-    (( $# )) && set -- -- "$@"
-    wezterm cli split-pane --pane-id "$WEZTERM_PANE" --$dir $opts --cwd "$PWD" "$@"
+    $cmd
   fi
 }
 
+# Split this tmux pane. full-left splits the whole window, so the new pane is full height.
+# Usage: _split_pane left|right|top|bottom|full-left <percent or ''> [command...]
+_split_pane() {
+  [[ -n $TMUX_PANE ]] || { print -u2 "_split_pane: not in tmux"; return 1 }
+  local dir=$1 size=$2
+  shift 2
+  local -A flag=(left -hb right -h top -vb bottom -v full-left -fhb)
+  local -a opts=()
+  [[ -n $size ]] && opts=(-l "$size%")
+  tmux split-window $flag[$dir] $opts -t "$TMUX_PANE" -c "$PWD" "$@"
+}
+
+# nvim on the left at full height, restarted when it exits. Arguments go to nvim (default: .).
 wopen_nvim() {
-  _split_pane left 58 zsh -c 'while true; do nvim .; echo "nvim exited, restarting in 2s... (Ctrl-C to stop)"; sleep 2; done'
+  _split_pane full-left 58 zsh -c 'while true; do nvim "$@"; echo "nvim exited, restarting in 2s... (Ctrl-C to stop)"; sleep 2; done' zsh "${@:-.}"
 }
 
 wopen_claude() {
@@ -132,7 +137,7 @@ wopen_claude() {
   _split_pane top 50 zsh -c "while true; do ${subcmd}; echo '${subcmd} exited, restarting in 2s... (Ctrl-C to stop)'; sleep 2; done"
 }
 
-# Inside WezTerm or tmux: nvim left, claude agents (or agent) top-right, shell bottom-right ($PWD).
+# Inside tmux: nvim left, claude agents (or agent) top-right, shell bottom-right ($PWD).
 wproj() {
   wopen_nvim
   wopen_claude
@@ -158,53 +163,43 @@ bindkey -M vicmd j history-search-forward
 bindkey -M vicmd k history-search-backward
 KEYTIMEOUT=10
 
-# Run the typed line in a new tab, window or split; an empty line only splits, into a plain shell.
-# Inside tmux (superbench over ssh) only the splits work, since tmux has no tabs or OS windows.
+# Run the typed line in a new tmux window (Cmd+Enter), session (Cmd+Shift+Enter) or split
+# (Ctrl+Alt+% / "). An empty line only splits, into a plain shell. tmux.conf sends the keys here.
 _spawn_line() {
   local where=$1
   [[ -z "$BUFFER" && $where != split-* ]] && return
-  [[ -n $TMUX && $where != split-* ]] && return
-  [[ -n $TMUX || -n $WEZTERM_PANE ]] || return  # nothing to spawn into; keep the line
+  [[ -n $TMUX ]] || return  # nothing to spawn into; keep the line
   local -a run=()
   [[ -n "$BUFFER" ]] && run=(zsh -ic "$BUFFER; exec zsh -i")
   BUFFER=""
   zle reset-prompt
-  # tab and window always have a command here: an empty line returned above
+  # window and session always have a command here: an empty line returned above
   case $where in
     split-*) _split_pane ${where#split-} '' "${run[@]}" ;;
-    tab) wezterm cli spawn --cwd "$PWD" -- "${run[@]}" ;;
-    window) wezterm start --cwd "$PWD" -- "${run[@]}" ;;
+    window) tmux new-window -c "$PWD" "${run[@]}" ;;
+    session) tmux switch-client -t "$(tmux new-session -dP -F '#{session_id}' -c "$PWD" "${run[@]}")" ;;
   esac &>/dev/null &!
 }
 
-_wezterm_spawn_tab() { _spawn_line tab }
-zle -N _wezterm_spawn_tab
-bindkey -M viins $'\e[13;9~' _wezterm_spawn_tab
-bindkey -M vicmd $'\e[13;9~' _wezterm_spawn_tab
+_spawn_window() { _spawn_line window }
+zle -N _spawn_window
+bindkey -M viins $'\e[13;9~' _spawn_window
+bindkey -M vicmd $'\e[13;9~' _spawn_window
 
-_wezterm_new_window() { _spawn_line window }
-zle -N _wezterm_new_window
-bindkey -M viins $'\e[13;10~' _wezterm_new_window
-bindkey -M vicmd $'\e[13;10~' _wezterm_new_window
+_spawn_session() { _spawn_line session }
+zle -N _spawn_session
+bindkey -M viins $'\e[13;10~' _spawn_session
+bindkey -M vicmd $'\e[13;10~' _spawn_session
 
-# Tell WezTerm when the prompt is idle, so Ctrl+Alt+% and Ctrl+Alt+" can hand the split to zsh
-if [[ -n $WEZTERM_PANE ]]; then
-  _wezterm_at_prompt() { printf '\e]1337;SetUserVar=at_prompt=MQ==\a' }  # base64 of "1"
-  _wezterm_busy() { printf '\e]1337;SetUserVar=at_prompt=\a' }
-  autoload -Uz add-zsh-hook
-  add-zsh-hook precmd _wezterm_at_prompt
-  add-zsh-hook preexec _wezterm_busy
-fi
+_spawn_split_right() { _spawn_line split-right }
+zle -N _spawn_split_right
+bindkey -M viins $'\e[37;7~' _spawn_split_right
+bindkey -M vicmd $'\e[37;7~' _spawn_split_right
 
-_wezterm_split_right() { _spawn_line split-right }
-zle -N _wezterm_split_right
-bindkey -M viins $'\e[37;7~' _wezterm_split_right
-bindkey -M vicmd $'\e[37;7~' _wezterm_split_right
-
-_wezterm_split_down() { _spawn_line split-bottom }
-zle -N _wezterm_split_down
-bindkey -M viins $'\e[34;7~' _wezterm_split_down
-bindkey -M vicmd $'\e[34;7~' _wezterm_split_down
+_spawn_split_down() { _spawn_line split-bottom }
+zle -N _spawn_split_down
+bindkey -M viins $'\e[34;7~' _spawn_split_down
+bindkey -M vicmd $'\e[34;7~' _spawn_split_down
 
 # Longer history
 HISTSIZE=5000

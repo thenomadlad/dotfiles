@@ -1,7 +1,8 @@
 local wezterm = require('wezterm')
 
--- file:// links from these hosts open over ssh; any other host is treated as this Mac
+-- file:// links from these hosts open over ssh; this machine and any other host open here
 local ssh_hosts = { superbench = 'aditya@superbench.taildc84ad.ts.net' }
+local this_host = wezterm.hostname():lower():match('^[^.]*')
 
 local function unescape(s)
   return (s:gsub('%%(%x%x)', function(hex) return string.char(tonumber(hex, 16)) end))
@@ -12,30 +13,25 @@ local function ex_escape(path)
   return (path:gsub('[%s%*%?%[{`%$\\%%#\'"|!<]', '\\%0'))
 end
 
--- Ctrl-\ Ctrl-N reaches normal mode from any mode (insert, cmdline, terminal), then :edit
-local NVIM_KEYS = '\x1c\x0e:%s\r'
-
--- Runs in tmux on the remote host: hand the :edit to an nvim pane (current window first)
--- and select it, or split one off; exits 1 when no tmux server is running
-local REMOTE_EDIT = [[
-panes=$(tmux list-panes -s -F '#{window_active}#{pane_active} #{pane_id} #{pane_current_command}' 2>/dev/null) || exit 1
-pane=$(printf '%s\n' "$panes" | awk '$3 ~ /^n?vim$/' | sort -r | awk 'NR == 1 { print $2 }')
-[ -n "$pane" ] || exec tmux split-window -h nvim -c "$1"
+-- Runs in zsh -i on the host that has the file, outside tmux: hand the :edit to an nvim pane
+-- (current window first) and select it, or wopen_nvim one beside the active pane.
+-- Ctrl-\ Ctrl-N reaches normal mode from any mode (insert, cmdline, terminal) before the :edit.
+-- nvim is found on the pane's tty, as tmux.conf's is_vim does: in wopen_nvim's loop, tmux's
+-- pane_current_command names the loop's zsh, not nvim.
+local EDIT = [[
+panes=$(tmux list-panes -s -F '#{window_active}#{pane_active} #{pane_id} #{pane_tty}') || exit 1
+pane=$(printf '%s\n' "$panes" | sort -r | while read -r _ id tty; do
+  ps -o state= -o comm= -t "$tty" | grep -iqE '^[^TXZ ]+ +(\S+/)?n?vim$' && { echo "$id"; break; }
+done)
+if [ -z "$pane" ]; then
+  cd "$(tmux display -p '#{pane_current_path}')" && TMUX_PANE=$(tmux display -p '#{pane_id}') wopen_nvim -c "$1"
+  exit
+fi
 tmux send-keys -t "$pane" 'C-\' C-n \; send-keys -t "$pane" -l ":$1" \; send-keys -t "$pane" Enter \; select-window -t "$pane" \; select-pane -t "$pane"
 ]]
 
--- ponytail: first nvim pane in the tab, not the nearest one; rank by position if that matters
-local function nvim_pane(tab)
-  for _, p in ipairs(tab:panes()) do
-    if (p:get_foreground_process_name() or ''):find('/n?vim$') then
-      return p
-    end
-  end
-end
-
--- Open a file:// link in an nvim pane that is already open, else in a new split to the right.
--- Some tools append :line or :line:col to the path.
-local function open_file_uri(window, pane, uri)
+-- Open a file:// link in tmux's nvim pane. Some tools append :line or :line:col to the path.
+local function open_file_uri(uri)
   local host, path = uri:match('^file://([^/]*)(/.*)$')
   if not path then return end
   path = unescape(path)
@@ -43,25 +39,14 @@ local function open_file_uri(window, pane, uri)
   if file then path = file end
   local edit = 'edit ' .. (line and ('+' .. line .. ' ') or '') .. ex_escape(path)
 
-  local remote = ssh_hosts[host:lower()]
+  local args = { 'zsh', '-ic', EDIT, 'zsh', edit }
+  host = host:lower()
+  local remote = host ~= this_host and ssh_hosts[host]
   if remote then
-    local ok = wezterm.run_child_process {
-      'ssh', remote, wezterm.shell_join_args { 'sh', '-c', REMOTE_EDIT, 'sh', edit },
-    }
-    if not ok then
-      pane:split { direction = 'Right', args = { 'ssh', '-t', remote, wezterm.shell_join_args { 'nvim', '-c', edit } } }
-    end
-    return
+    args = { 'ssh', remote, wezterm.shell_join_args(args) }
   end
-
-  local target = nvim_pane(window:active_tab())
-  if target then
-    target:send_text(NVIM_KEYS:format(edit))
-    target:activate()
-  else
-    -- interactive zsh so PATH has Homebrew's nvim; the GUI's own PATH does not
-    pane:split { direction = 'Right', args = { 'zsh', '-ic', 'exec "$@"', 'zsh', 'nvim', '-c', edit } }
-  end
+  -- in the background: zsh -i takes most of a second, and the GUI waits for run_child_process
+  wezterm.background_child_process(args)
 end
 
 wezterm.on('open-uri', function(window, pane, uri)
@@ -69,7 +54,7 @@ wezterm.on('open-uri', function(window, pane, uri)
     return false
   end
   if uri:sub(1, 7) == 'file://' then
-    open_file_uri(window, pane, uri)
+    open_file_uri(uri)
     return false
   end
 end)
