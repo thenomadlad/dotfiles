@@ -1,3 +1,4 @@
+-- Clicked file:// links open in tmux's nvim pane, here or over ssh. Loaded for its open-uri handler.
 local wezterm = require('wezterm')
 
 -- file:// links from these hosts open over ssh; this machine and any other host open here
@@ -58,10 +59,3 @@ wezterm.on('open-uri', function(window, pane, uri)
     return false
   end
 end)
-
-return function(config)
-  config.font_size = 13
-  config.color_scheme = "Tokyo Night"
-
-  config.tab_bar_at_bottom = true
-end
