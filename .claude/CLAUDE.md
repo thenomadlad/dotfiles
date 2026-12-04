@@ -42,3 +42,11 @@ Before modifying any file — especially rewrites — explicitly inventory what 
 - After editing: check every criterion, not just the thing you changed
 - Prefer `Edit` over `Write` for partial changes; full rewrites require a complete inventory first
 - For multi-file changes, state the full success criteria upfront and verify at the end
+
+## Subagents and worktrees
+
+Top-level sessions (including background ones from `claude agents`) work in the checkout directly; `worktree.bgIsolation` is `none`. Decide per subagent whether it needs a worktree:
+
+- Give a subagent `isolation: "worktree"` when it edits files while you or another subagent also edit the same repo.
+- Do not isolate a subagent that only reads, or one that works alone and in sequence with you.
+- Merge an isolated subagent's branch back yourself, then remove its worktree.
