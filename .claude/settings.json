@@ -102,6 +102,9 @@
   },
   "alwaysThinkingEnabled": true,
   "effortLevel": "medium",
+  "worktree": {
+    "bgIsolation": "none"
+  },
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark-daltonized",
