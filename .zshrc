@@ -65,6 +65,9 @@ else
   export VISUAL="$EDITOR"
 fi
 
+# brew upgrade skips casks whose version is `latest`, such as nightlies, unless they are greedy
+export HOMEBREW_UPGRADE_GREEDY_CASKS="wezterm@nightly"
+
 # NVM
 export NVM_DIR="$HOME/.nvm"
 if [[ -s "$NVM_DIR/nvm.sh" ]]; then
