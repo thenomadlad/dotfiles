@@ -1,6 +1,6 @@
 -- Keep `mod name;` declarations in sync with .rs files, and expand a skeleton in new bevy files.
--- Creation is caught natively (BufNewFile/BufReadPost: neo-tree creates the file before opening it);
--- nvim has no rename/delete events, so neo-tree's event_handlers call M.added/M.renamed/M.deleted.
+-- A new empty buffer is caught natively (BufNewFile/BufReadPost). nvim has no create/delete/rename
+-- events, so each crate's src/ is watched on disk: neo-tree, a shell, git or an agent all land there.
 local M = {}
 
 -- the plugin() stub is a choice: <C-j> swaps it for nothing, <Tab> keeps it
@@ -121,24 +121,54 @@ local function undeclare(path)
   if parent then edit_file(parent, function(buf, lines) return remove_decl(buf, lines, name) end) end
 end
 
-function M.added(path) declare(path) end
+-- git writes files one by one during checkout/rebase; editing a parent mid-way would dirty the tree
+local function git_busy(dir)
+  local res = vim.system({ "git", "rev-parse", "--absolute-git-dir" }, { cwd = dir, text = true }):wait()
+  return res.code == 0 and vim.uv.fs_stat(vim.trim(res.stdout) .. "/index.lock") ~= nil
+end
 
-function M.deleted(path) undeclare(path) end
+local watchers = {} -- src dir -> fs_event handle
+local pending = {} -- changed path -> true
+local timer = vim.uv.new_timer()
 
--- same-dir renames are already done by rust-analyzer (willRenameFiles via nvim-lsp-file-operations,
--- references included), so both calls find nothing to do; this covers cross-dir moves, which it skips
-function M.renamed(source, destination)
-  undeclare(source)
-  declare(destination)
+-- Judge each path by what is on disk now, not by the event: a move or an atomic save fires
+-- several events, and only the end state matters. declare/undeclare are no-ops when in sync, so
+-- same-dir renames (already done by rust-analyzer via nvim-lsp-file-operations) cost nothing.
+local function flush()
+  local paths = vim.tbl_keys(pending)
+  if #paths == 0 then return end
+  if git_busy(vim.fs.dirname(paths[1])) then
+    return timer:start(500, 0, vim.schedule_wrap(flush))
+  end
+  pending = {}
+  for _, path in ipairs(paths) do
+    if vim.uv.fs_stat(path) then declare(path) else undeclare(path) end
+  end
+end
+
+-- ponytail: `recursive` works on macOS and Windows only; on Linux this sees src/ but not subdirs
+local function watch(src)
+  if watchers[src] or vim.fn.isdirectory(src) == 0 then return end
+  local handle = vim.uv.new_fs_event()
+  handle:start(src, { recursive = true }, function(err, filename, events)
+    if err or not filename or not events.rename then return end
+    -- .rs files and directories (no extension); skips editor temp files like `4913` or `x.rs~`
+    if not (filename:match "%.rs$" or not filename:match "%.") then return end
+    pending[src .. "/" .. filename] = true
+    timer:start(300, 0, vim.schedule_wrap(flush)) -- restarting the timer is the debounce
+  end)
+  watchers[src] = handle
 end
 
 vim.api.nvim_create_autocmd({ "BufNewFile", "BufReadPost" }, {
   pattern = "*.rs",
   callback = function(args)
-    local lines = vim.api.nvim_buf_get_lines(args.buf, 0, -1, false)
-    if #lines > 1 or lines[1] ~= "" then return end
     local cargo = find_cargo(vim.fs.dirname(args.file))
     if not cargo then return end
+    watch(vim.fs.dirname(cargo) .. "/src")
+
+    local lines = vim.api.nvim_buf_get_lines(args.buf, 0, -1, false)
+    if #lines > 1 or lines[1] ~= "" then return end
 
     declare(args.file, true)
 

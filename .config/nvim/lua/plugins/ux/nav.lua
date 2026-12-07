@@ -28,13 +28,7 @@ return {
     opts = {
       close_if_last_window = true,
       enable_diagnostics = true,
-      -- keep rust `mod` declarations in sync (nvim has no native rename/delete events)
-      event_handlers = {
-        { event = "file_added", handler = function(path) require("rust_new_file").added(path) end },
-        { event = "file_deleted", handler = function(path) require("rust_new_file").deleted(path) end },
-        { event = "file_renamed", handler = function(a) require("rust_new_file").renamed(a.source, a.destination) end },
-        { event = "file_moved", handler = function(a) require("rust_new_file").renamed(a.source, a.destination) end },
-      },
+      -- rust `mod` declarations: kept in sync by a src/ watcher in lua/rust_new_file.lua
       -- document_symbols must be listed here; source_selector alone does not load the source
       -- (defaults.lua keeps document_symbols commented out of `sources`).
       sources = {
@@ -77,6 +71,28 @@ return {
         -- opening Neotree
         position = "float"
       }
+    },
+  },
+
+  -- One left sidebar: neo-tree on top, the neotest summary below.
+  -- Edgy matches by filetype, floats included, so the filter keeps the default float neo-tree working.
+  {
+    "folke/edgy.nvim",
+    event = "VeryLazy",
+    init = function()
+      -- keep the editor text still when the sidebar opens or closes
+      vim.opt.splitkeep = "screen"
+    end,
+    opts = {
+      left = {
+        {
+          title = "Explorer",
+          ft = "neo-tree",
+          filter = function(_, win) return vim.api.nvim_win_get_config(win).relative == "" end,
+          size = { height = 0.5 },
+        },
+        { title = "Tests", ft = "neotest-summary", size = { height = 0.5 } },
+      },
     },
   },
   {

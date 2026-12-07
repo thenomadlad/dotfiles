@@ -29,9 +29,10 @@ return {
           -- Groovy Gradle DSL (build.gradle, settings.gradle)
           "gradle_ls",
         },
-        -- automatic_enable = {
-        --   exclude = { "rust_analyzer" },
-        -- },
+        -- rustaceanvim starts rust-analyzer itself; a second client would duplicate diagnostics
+        automatic_enable = {
+          exclude = { "rust_analyzer" },
+        },
       }
 
       -- Merge after mason-lspconfig baselines (cmd from Mason, etc.); see nvim-lspconfig lsp/*.lua
@@ -52,7 +53,7 @@ return {
       vim.lsp.enable "tailwindcss"
       vim.lsp.enable "eslint"
       vim.lsp.enable "just"
-      vim.lsp.enable "rust_analyzer"
+      -- rust_analyzer: started by rustaceanvim (see below), not here
 
       -- Mason installs pylsp into its own isolated venv, so by default jedi
       -- (completion/type inference) only sees packages installed there, not
@@ -173,21 +174,22 @@ return {
     end,
   },
 
-  -- -- rust
-  -- {
-  --   "mrcjkb/rustaceanvim",
-  --   dependencies = { "mfussenegger/nvim-dap" },
-  --   lazy = false, -- mrcjkb feels confident he has lazy loading correctly set setup
-  --   init = function()
-  --     vim.g.rustaceanvim = {
-  --       server = {
-  --         settings = {
-  --           ["rust-analyzer"] = {
-  --             check = { command = "clippy" },
-  --           },
-  --         },
-  --       },
-  --     }
-  --   end,
-  -- },
+  -- rust: rustaceanvim owns rust-analyzer, and gives neotest its Rust adapter
+  {
+    "mrcjkb/rustaceanvim",
+    version = "^9",
+    dependencies = { "mfussenegger/nvim-dap" },
+    lazy = false, -- the plugin lazy-loads itself on the rust filetype
+    init = function()
+      vim.g.rustaceanvim = {
+        server = {
+          settings = {
+            ["rust-analyzer"] = {
+              check = { command = "clippy" },
+            },
+          },
+        },
+      }
+    end,
+  },
 }
