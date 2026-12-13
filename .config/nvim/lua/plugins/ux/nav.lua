@@ -1,6 +1,7 @@
 return {
   {
     "numToStr/Navigator.nvim",
+    opts = {}, -- lazy.nvim calls setup() only with opts/config; without it the mux handoff errors
     keys = {
       { "<C-h>", "<CMD>NavigatorLeft<CR>" },
       { "<C-j>", "<CMD>NavigatorDown<CR>" },
@@ -134,11 +135,6 @@ return {
         "<leader>bX",
         "<cmd>Trouble diagnostics toggle filter.buf=0<cr>",
         desc = "Buffer Diagnostics (Trouble)",
-      },
-      {
-        "<leader>bs",
-        "<cmd>Trouble symbols toggle focus=false<cr>",
-        desc = "Symbols (Trouble)",
       },
       {
         "<leader>bl",

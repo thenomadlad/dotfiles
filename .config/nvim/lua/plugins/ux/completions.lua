@@ -28,6 +28,8 @@ return {
     },
     version = "1.*",
     opts = function(_, opts)
+      -- no dropdown in vim.ui.input prompts (dressing.nvim), e.g. the LSP rename box
+      opts.enabled = function() return vim.bo.filetype ~= "DressingInput" end
       opts.keymap = { preset = "enter" }
       opts.snippets = { preset = "luasnip" }
     end,

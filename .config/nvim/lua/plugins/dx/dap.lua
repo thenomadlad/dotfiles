@@ -7,7 +7,7 @@ return {
       "jay-babu/mason-nvim-dap.nvim",
       "williamboman/mason.nvim",
     },
-    config = function() require("mason-nvim-dap").setup() end,
+    config = function() require("mason-nvim-dap").setup() end, -- codelldb: mason-tool-installer
     keys = {
       { "<leader>dbc",   function() require("dap").continue() end,          desc = "Continue or start a debug session" },
       { "<leader>dbb",   function() require("dap").toggle_breakpoint() end, desc = "Toggle breakpoint on line" },

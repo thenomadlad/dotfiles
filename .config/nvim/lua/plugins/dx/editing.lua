@@ -31,37 +31,26 @@ return {
   },
 
   {
-    "saecki/live-rename.nvim",
-    keys = {
-      {
-        "<leader>lr",
-        function() require("live-rename").rename() end,
-        desc = "Rename symbol (live)",
-      },
-    },
-  },
-
-  {
     "aaronik/treewalker.nvim",
     keys = {
       {
-        "<leader>bmk",
-        ":Treewalker SwapUp",
+        "<M-k>",
+        "<cmd>Treewalker SwapUp<cr>",
         desc = "Move block up",
       },
       {
-        "<leader>bmj",
-        ":Treewalker SwapDown",
+        "<M-j>",
+        "<cmd>Treewalker SwapDown<cr>",
         desc = "Move block down",
       },
       {
-        "<leader>bmh",
-        ":Treewalker SwapLeft",
+        "<M-h>",
+        "<cmd>Treewalker SwapLeft<cr>",
         desc = "Move block left",
       },
       {
-        "<leader>bml",
-        ":Treewalker SwapRight",
+        "<M-l>",
+        "<cmd>Treewalker SwapRight<cr>",
         desc = "Move block right",
       },
     },

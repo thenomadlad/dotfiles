@@ -24,6 +24,8 @@ return {
           "just",
           "jdtls",
           "lemminx",
+          -- Python format + lint; pylsp keeps completion/navigation (see its plugins below)
+          "ruff",
           -- Gradle Kotlin DSL (.gradle.kts, *.kts scripts) + Kotlin sources
           "kotlin_language_server",
           -- Groovy Gradle DSL (build.gradle, settings.gradle)
@@ -103,6 +105,12 @@ return {
             plugins = {
               rope_autoimport = { enabled = true },
               jedi = vim.empty_dict(),
+              -- ruff formats and lints; without these off, each save formats twice and each lint shows twice
+              autopep8 = { enabled = false },
+              yapf = { enabled = false },
+              pycodestyle = { enabled = false },
+              pyflakes = { enabled = false },
+              mccabe = { enabled = false },
             },
           },
         },
@@ -110,8 +118,16 @@ return {
 
       vim.keymap.set("n", "<leader>la", vim.lsp.buf.code_action, { desc = "LSP code action" })
       vim.keymap.set("v", "<leader>la", vim.lsp.buf.code_action, { desc = "LSP code action" })
-      vim.keymap.set("n", "<leader>lr", vim.lsp.buf.rename, { desc = "LSP rename symbol" })
-      vim.keymap.set("n", "<leader>lgd", vim.lsp.buf.definition, { desc = "LSP go to definition" })
+
+      -- <C-]>: jump to the definition, or pick one if there are many. Buffer-local, so :help links still work.
+      vim.api.nvim_create_autocmd("LspAttach", {
+        callback = function(args)
+          vim.keymap.set("n", "<C-]>", function() require("telescope.builtin").lsp_definitions() end, {
+            buffer = args.buf,
+            desc = "LSP go to definition (pick if many)",
+          })
+        end,
+      })
 
       vim.lsp.inlay_hint.enable()
     end,
@@ -130,8 +146,6 @@ return {
     },
     opts = {
       formatters_by_ft = {
-        lua = { "stylua" },
-        python = { "ruff_format" },
         javascript = { "prettier" },
         typescript = { "prettier" },
         javascriptreact = { "prettier" },

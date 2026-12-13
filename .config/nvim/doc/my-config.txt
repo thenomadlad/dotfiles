@@ -1,0 +1,574 @@
+*my-config.txt*      The UX and DX that this Neovim config adds
+
+                 MY NEOVIM CONFIG - USER MANUAL
+
+This manual tells you what the config in `~/.config/nvim` does, and which
+keys operate it. Read it with `:h my-config`. Find a topic with
+`<leader>fh` (Telescope help tags), then type "my-".
+
+The leader key is <Space>. The local leader key is "\".
+
+==============================================================================
+CONTENTS                                                *my-config-contents*
+
+The sections follow the work, not the tools.
+
+  1. Basics ............................................ |my-basics|
+  2. Find your way ..................................... |my-navigate|
+  3. Write code ........................................ |my-write|
+  4. Find and fix issues ............................... |my-fix|
+  5. Test .............................................. |my-tests|
+  6. Debug ............................................. |my-debug|
+  7. Review and commit ................................. |my-git|
+  8. Share code references ............................. |my-share|
+  9. Focus ............................................. |my-focus|
+  10. Learn your keys .................................. |my-key-guide|
+  11. Notes and accounts ............................... |my-notes|
+
+  Appendices
+  A. Key index ......................................... |my-keys|
+  B. Language setup .................................... |my-languages|
+  C. Background behavior ............................... |my-background|
+  D. Where things live ................................. |my-files-map|
+
+Each activity starts with its usual steps. The key tables come after them.
+
+==============================================================================
+1. BASICS                                                       *my-basics*
+
+Yank and put use the system clipboard ("unnamedplus").
+
+Over SSH, the config copies through the terminal with OSC 52. tmux sends
+the copy on. WezTerm does not answer OSC 52 reads. Thus `p` puts the last
+text that you yanked in this Neovim. To put text from the Mac, use Cmd+V.
+
+jk              In Insert mode, go back to Normal mode, as <Esc> does.
+<leader>c       Close the current buffer. If it is the last real buffer,
+                Neovim opens an empty buffer first, so the window stays.
+                The neo-tree buffer does not count as a real buffer.
+
+==============================================================================
+2. FIND YOUR WAY                                              *my-navigate*
+
+Open a file ~
+                                                          *my-open-file*
+<leader>ff      Find a file by name. Hidden files are included. `.git/`
+                is not.
+<leader>fb      Find a buffer that is open.
+<leader>e       Open or close the file explorer at the left side.
+
+When you open a directory (for example `nvim .`), the explorer opens as a
+float. The explorer follows the current file. It has four tabs: Files,
+Buffers, Git, and Symbols. Press `?` in the explorer for its keys, or see
+`:h neo-tree-mappings`.
+
+                                                              *my-sidebar*
+The explorer shares the left sidebar with the test summary (|my-tests|).
+The explorer is at the top, and the tests are at the bottom.
+
+Search for text ~
+                                                             *my-search*
+<leader>fg      Search for text in all files, hidden files too.
+<leader>fw      Search for the word under the cursor, or the selection.
+
+Read and follow code ~
+                                                           *my-read-code*
+Usual steps:
+
+1. Put the cursor on a symbol. Press `K` to read its documentation.
+2. Press `<C-]>` to go to the definition.
+3. Press `grr` to see where the code uses the symbol.
+4. Press `<C-o>` to go back to where you started.
+
+Start at a symbol and go where it leads:
+
+K               Show the documentation of the symbol (hover).
+<C-]>           Go to the definition. If there are many, pick one.
+<C-o> <C-i>     Go back along your jumps, or forward again.
+grr             Find the references.
+gri             Go to the implementation.
+grt             Go to the type definition.
+<leader>bl      Show all of these in a panel at the right: definitions,
+                references, implementations, type definitions, and the
+                calls into and out of this function.
+<leader>bn      Explore the usages of the symbol (Wayfinder).
+
+`K`, `<C-]>`, and the `gr` keys are Neovim defaults. They work in each
+buffer that has a language server.
+
+Get an overview of a file or a project:
+
+gO              List the symbols of this file in the location list.
+<leader>fs      Find a symbol in the workspace.
+
+While you read, the top of the window shows the function or block that
+contains the cursor. Reference counts show next to the symbols.
+
+Move between windows and places ~
+                                                           *my-windows*
+<C-h>           Go to the window at the left.
+<C-j>           Go to the window below.
+<C-k>           Go to the window above.
+<C-l>           Go to the window at the right.
+
+These keys also go across tmux panes.
+
+                                                               *my-marks*
+mx              Set mark x. The mark shows in the sign column.
+dmx             Delete mark x.
+
+For more mark keys, see `:h marks-nvim`.
+
+==============================================================================
+3. WRITE CODE                                                    *my-write*
+
+Complete as you type ~
+                                                         *my-completion*
+<CR>            Accept the selected item.
+<C-Space>       Open the menu, or show the documentation.
+<C-n> <C-p>     Select the next or the previous item.
+<Up> <Down>     Select the previous or the next item.
+<C-e>           Close the menu.
+<C-b> <C-f>     Scroll the documentation up or down.
+<C-k>           Show or hide the function signature.
+
+Brackets and quotes close automatically.
+
+Expand snippets ~
+                                                           *my-snippets*
+Type the trigger word, then accept it from the menu.
+
+<Tab> <S-Tab>   Go to the next or the previous snippet field.
+<C-j>           Change to the next choice. In a list, add one more entry.
+                (In Normal mode, <C-j> is a window key.)
+
+Snippets come from friendly-snippets, from `luasnippets/<filetype>.lua` in
+this config, and from `.vscode/*.code-snippets` in the project.
+
+                                                      *my-bevy-snippets*
+The Rust snippets are for Bevy 0.20:
+
+  Trigger      Makes ~
+  bplugin      a `plugin(app: &mut App)` function
+  bstate       a `States` enum
+  bsubstate    a `SubStates` enum with a `#[source(...)]`
+  bcomp        a `Component` struct with fields
+  bacts        one or more `InputAction` structs
+  btoggle      an observer that toggles a state
+  bscene       a `SceneComponent` with a `scene()` function
+  btimer       a `Timer` resource with a `Default`
+
+In `bstate`, `bsubstate`, `bcomp`, and `bacts`, the last choice is empty.
+Press <C-j> to add one more variant, field, or action. Press <Tab> to
+stop.
+
+Add, move, and remove Rust files ~
+                                                       *my-bevy-new-file*
+When you open a new, empty `.rs` file in a Bevy crate, the file gets a
+skeleton: `use bevy::prelude::*;` and a `plugin` function. <C-j> removes
+the `plugin` function. <Tab> keeps it.
+
+                                                       *my-rust-mod-sync*
+The `mod name;` lines stay in sync with the files of the crate. You do
+not write them yourself.
+
+- A new `.rs` file or directory gets `pub(crate) mod name;` in its
+  parent module.
+- A deleted file loses its `mod` line.
+- A moved file loses its `mod` line in the old parent, and gets one in
+  the new parent.
+- A file rename in the explorer also updates the references in the code
+  (rust-analyzer).
+
+This works for all tools: the explorer, the shell, git, and agents.
+
+Rules:
+
+- Only files in `src/` are changed. `src/bin/`, `lib.rs`, and `main.rs`
+  are not declared.
+- If the parent buffer has unsaved changes, the `mod` line goes into the
+  buffer, but Neovim does not write it. You get a warning.
+- While git holds `.git/index.lock` (checkout, rebase, merge), the sync
+  waits. After git stops, the files are already in sync.
+- An inline `mod name { ... }` is never removed.
+
+Limits:
+
+- The sync only runs while Neovim has a `.rs` file of that crate open.
+- It only examines the file that changed, not the full crate. An old
+  file without a `mod` line stays like that until it changes.
+- A `:w` counts as a change. Thus a write declares the file, if it has
+  no `mod` line.
+- On Linux, the sync does not see subdirectories of `src/`.
+
+Change code that exists ~
+                                                            *my-refactor*
+grn             Rename the symbol in all files (Neovim default).
+<leader>la      Show the code actions for the cursor or the selection.
+<M-k> <M-j>     Move the code block (a function, a statement, a match
+                arm) up or down, past the next block.
+<M-h> <M-l>     Move the code item (an argument, a list item) left or
+                right.
+gc              Comment or uncomment. Embedded languages get their own
+                comment style.
+
+Format ~
+                                                              *my-format*
+Neovim formats the file each time that you write it.
+
+<leader>lf      Format the buffer or the selection now.
+
+The web languages (JavaScript, TypeScript, Astro, CSS, HTML, JSON, and
+Markdown) use prettier. If the project has its own prettier in
+`node_modules`, Neovim uses that one. The other files use the formatter
+of the language server: lua_ls for Lua, ruff for Python.
+
+==============================================================================
+4. FIND AND FIX ISSUES                                              *my-fix*
+
+Usual steps:
+
+1. Press `]d` to go to the next issue.
+2. Read the message at the end of the line.
+3. Press <leader>la. If a quick fix shows, select it.
+4. Write the file. Neovim formats it, and the issues update.
+
+See issues as you type ~
+                                                         *my-diagnostics*
+Errors and warnings show at the end of the line. Each one shows its
+source and all the lines of its message. Rust shows clippy lints too.
+Failed tests show here as well, on the line of the failed assert.
+
+Go through the issues ~
+
+]d [d           Go to the next or the previous issue (Neovim default).
+]D [D           Go to the last or the first issue in the buffer.
+<leader>dn      Go to the next issue.
+<leader>dp      Go to the previous issue.
+<leader>bx      Show all the issues of the project in a list.
+<leader>bX      Show the issues of this file in a list.
+
+Fix an issue ~
+
+<leader>la      Show the code actions. Many issues have a quick fix here.
+<leader>hp      Show the change that caused it, if it is new
+                (|my-git|).
+
+Work through a list ~
+                                                             *my-lists*
+<leader>bQ      Show the quickfix list.
+<leader>bL      Show the location list.
+
+To put compile errors into the quickfix list without a plugin:
+
+1. Run `:compiler cargo`.
+2. Run `:make build`.
+3. Press <leader>bQ.
+
+==============================================================================
+5. TEST                                                           *my-tests*
+
+Tests run with neotest. For Rust, the runner is `cargo test`.
+
+Usual steps:
+
+1. Put the cursor in a test. Press <leader>rt.
+2. If the test fails, the failed assert shows as an issue. Press
+   <leader>ro to read the output.
+3. Change the code. Press <leader>rl to run the same test again.
+4. Before you commit, press <leader>rf or <leader>ra.
+
+Run tests ~
+
+<leader>rt      Run the test nearest to the cursor.
+<leader>rf      Run the tests in this file.
+<leader>ra      Run all the tests.
+<leader>rl      Run the last test again.
+
+See results ~
+
+<leader>rs      Open or close the test summary. It shows each test with
+                its result, in the left sidebar.
+<leader>ro      Show the output of the test under the cursor.
+<leader>rp      Open or close the output panel.
+
+Signs in the gutter also show pass or fail next to each test. A failed
+assert also shows as an issue on its line (|my-fix|).
+
+Note: neotest loads when you press a <leader>r key for the first time.
+Before that, it finds no tests and shows no signs. To see the signs,
+press <leader>rs or run a test.
+
+In the summary:
+
+i               Go to the test in its file.
+<CR>            Expand or collapse the node. A double-click does the same.
+r               Run the test under the cursor.
+o               Show the output of the test under the cursor.
+J K             Go to the next or the previous failed test.
+
+For the other keys in the summary, see `:h neotest.summary`.
+
+==============================================================================
+6. DEBUG                                                          *my-debug*
+
+Usual steps:
+
+1. Press <leader>dbb on the line where you want to stop.
+2. Press <leader>dbc to start. Select a configuration.
+3. Press <leader>dbv to see the variables.
+4. Press <leader>dbso or <leader>dbsi to go one step.
+5. Press <leader>dbt to stop.
+
+Prepare ~
+
+<leader>dbb     Set or remove a breakpoint on this line.
+
+Run and step ~
+
+<leader>dbc     Start a debug session, or continue.
+<leader>dbrtc   Run to the cursor.
+<leader>dbso    Step over.
+<leader>dbsi    Step into.
+<leader>dbt     Stop the debug session.
+
+Examine values ~
+
+<leader>dbv     Open or close the debug view.
+<leader>dbw     Watch the variable under the cursor, or the selection.
+
+Debug a test ~
+                                                         *my-debug-test*
+1. Press <leader>dbb on the line where you want to stop.
+2. Put the cursor in the test function.
+3. Run `:RustLsp debug`. Or, in the test summary, put the cursor on the
+   test and press `d`.
+4. The test stops at the breakpoint. Press <leader>dbv to see the
+   variables.
+5. To stop at a different line, put the cursor there and press
+   <leader>dbrtc.
+
+CAUTION: Set a breakpoint before you start. <leader>dbrtc works only
+while the session is paused. Without a breakpoint, the test runs to its
+end.
+
+The debug adapter for Rust is `codelldb`. Mason installs it when Neovim
+starts (|my-languages|).
+
+==============================================================================
+7. REVIEW AND COMMIT                                                *my-git*
+
+The sign column shows the lines that changed since the last commit.
+
+Usual steps:
+
+1. Press <leader>hj to go to the next change.
+2. Press <leader>hp to see the change.
+3. Press <leader>hs to stage it, or <leader>hr to remove it.
+4. Commit outside Neovim, for example with `git commit` or `lazygit` in
+   a tmux pane. This config has no commit key.
+
+Examine your changes ~
+
+<leader>hj      Go to the next change (hunk).
+<leader>hk      Go to the previous change.
+<leader>hp      Show the change in a preview window.
+<leader>hd      Show the diff against the index.
+<leader>hD      Show the diff against the last commit.
+<leader>td      Show or hide the deleted lines.
+
+Find who changed a line ~
+
+<leader>hb      Show the full blame of the line.
+<leader>tb      Show or hide the blame of the current line.
+
+Stage or undo changes ~
+
+<leader>hs      Stage the change, or the selected lines.
+<leader>hS      Stage the buffer.
+<leader>hu      Undo the last stage of a change.
+<leader>hr      Reset the change, or the selected lines.
+<leader>hR      Reset the buffer.
+ih              Text object: the change (for example `vih`, `dih`).
+
+The explorer has a Git tab that shows the changed files (|my-open-file|).
+
+==============================================================================
+8. SHARE CODE REFERENCES                                          *my-share*
+
+These keys copy a reference into the `"` and `+` registers.
+
+To an agent or a chat ~
+                                                       *my-agent-context*
+<leader>ya      Copy `@path:line` (Normal mode), or `@path:start-end`
+                (Visual mode). The path is relative to the current
+                directory.
+
+To a person ~
+
+<leader>yg      Copy the GitHub URL of the line or the selection. The URL
+                uses the current branch, with `#L10` or `#L10-L20`.
+
+For a range on the command line, use `:10,20AgentYankRange` or
+`:10,20AgentYankGithub`.
+
+==============================================================================
+9. FOCUS                                                          *my-focus*
+
+<leader>z       Open or close zen mode: one centered window, no
+                distractions.
+
+                                                            *my-twilight*
+Twilight is on in each file that has a Treesitter parser. It dims the
+code that is not near the cursor, and keeps 25 lines of context.
+
+==============================================================================
+10. LEARN YOUR KEYS                                          *my-key-guide*
+
+<leader>?       Open the key guide for Normal mode.
+
+The key guide shows a keyboard and the lists of keys at the current
+prefix. Press a key that starts a group (for example <Space>), and the
+guide shows that group. Press a key that does an action, and the guide
+closes and does the action. Press <Esc> or <C-c> to stop.
+
+After an action, the guide comes back when Neovim is in Normal mode
+again. In Insert mode in a file, the guide shows the snippets that start
+with the word before the cursor, and the snippet keys.
+
+                                                          *my-key-heatmap*
+The keyboard is a heat map of the keys that you use. Each mapped key has
+one of five colors:
+
+  Hot       the top 10% of your key presses at this prefix
+  Warm      the next 25%
+  Normal    the next 40%
+  Cool      a key that you used, but less
+  Cold      a mapped key that you never used
+
+The bottom of the guide shows the key that you use most at this prefix.
+If hardtime.nvim is installed, the bottom also shows its hints for 8
+seconds. This config does not install hardtime.
+
+                                                           *my-key-stats*
+The counts come from your key presses in Normal mode, and from the keys
+that you press in the guide. Counts are kept in total and for each
+filetype. A count loses half of its value after 60 days without use.
+The file is `stdpath("data")/key_guide/stats.json`.
+
+==============================================================================
+11. NOTES AND ACCOUNTS                                            *my-notes*
+
+Write notes in Markdown ~
+                                                            *my-markdown*
+- Lines wrap at word ends. Spell check is on.
+- Headings, lists, and tables show rendered, in all modes.
+- Mermaid, PlantUML, D2, and gnuplot blocks show as images. This needs a
+  terminal that can show images.
+
+Keep accounts in Beancount ~
+                                                           *my-beancount*
+For `.bean` and `.beancount` files:
+
+<leader>bp      Merge the postings with the same account and currency in
+                this transaction. In Visual mode, merge in the selection
+                (also `:BeancountMerge`).
+<leader>=       Sort the postings in each transaction, sort the entries
+                by date, then format the file with `autobean-format`.
+<leader>bb      Add a section banner below the cursor. Neovim asks for
+                the label.
+
+When you sort, the posting without an amount stays last.
+
+Read tables in CSV ~
+                                                                 *my-csv*
+`:CsvViewToggle` shows the columns aligned.
+
+==============================================================================
+A. KEY INDEX                                                        *my-keys*
+
+Press <leader>? to see these groups on screen.
+
+  Prefix          Used for                      Section ~
+  <leader>?       learn your keys               |my-key-guide|
+  <leader>b       panels                        |my-navigate| |my-fix|
+                                                |my-refactor|
+                  (Beancount files: accounts)   |my-beancount|
+  <leader>c       close buffer                  |my-basics|
+  <leader>d       next or previous issue        |my-fix|
+  <leader>db      debug                         |my-debug|
+  <leader>e       file explorer                 |my-open-file|
+  <leader>f       find files and text           |my-navigate|
+  <leader>h       git changes                   |my-git|
+  <leader>l       code actions, format          |my-refactor| |my-format|
+  <leader>r       run tests                     |my-tests|
+  <leader>t       git toggles                   |my-git|
+  <leader>y       share references              |my-share|
+  <leader>z       zen mode                      |my-focus|
+  <C-h/j/k/l>     go to the window on that side |my-windows|
+  K <C-]> gr gO   read code (Neovim defaults)   |my-read-code|
+  ]d [d           next or previous issue        |my-fix|
+  <M-h/j/k/l>     move the code block           |my-refactor|
+
+==============================================================================
+B. LANGUAGE SETUP                                              *my-languages*
+
+Mason installs these language servers: lua_ls, rust_analyzer, pylsp, ruff,
+ts_ls, astro, tailwindcss, eslint, just, jdtls, lemminx,
+kotlin_language_server, and gradle_ls. Inlay hints are on.
+
+Mason also installs the formatter `prettier` and the debug adapter
+`codelldb` (with mason-tool-installer). If a tool is missing, Neovim
+installs it when it starts.
+
+Rust: rustaceanvim starts rust-analyzer, and the check command is
+`clippy`. lspconfig does not start rust-analyzer.
+
+Python: pylsp uses the virtual environment of the project. It reads
+`poetry.lock` or `uv.lock` to find the Python interpreter. pylsp gives
+completion and navigation. ruff formats and finds the lint issues.
+
+Java: jdtls uses Lombok, 8 GB of memory, and 4-space format. It does not
+write `.settings` or `.project` files into the project.
+
+==============================================================================
+C. BACKGROUND BEHAVIOR                                      *my-background*
+
+These items work without keys:
+
+- The color scheme is rose-pine. The status line is lualine.
+- Messages, the command line, and notifications use noice.nvim.
+  Notifications show at the bottom for 1 second.
+- Input and select prompts use dressing.nvim.
+- Indent lines show the indent level.
+- Color codes such as `#7A4A52` show in their color.
+- The left sidebar keeps the editor text still when it opens or closes.
+
+==============================================================================
+D. WHERE THINGS LIVE                                        *my-files-map*
+
+  File                                  Contents ~
+  init.lua                              load order, auto Twilight
+  lua/settings.lua                      options, clipboard, core keys
+  lua/lazy_plugins.lua                  lazy.nvim, loads plugins/dx and
+                                        plugins/ux
+  lua/plugins/dx/lsp.lua                LSP, conform, rustaceanvim
+  lua/plugins/dx/test.lua               neotest
+  lua/plugins/dx/dap.lua                debug
+  lua/plugins/dx/editing.lua            autopairs, context, Treewalker
+  lua/plugins/dx/language_parsing.lua   Treesitter, Mason, Java
+  lua/plugins/dx/markdown.lua           Markdown and diagrams
+  lua/plugins/ux/nav.lua                neo-tree, edgy, Trouble, more
+  lua/plugins/ux/telescope.lua          Telescope
+  lua/plugins/ux/completions.lua        blink.cmp, LuaSnip
+  lua/plugins/ux/gutter.lua             gitsigns, marks, numbertoggle
+  lua/plugins/ux/theme.lua              theme, noice, Twilight, Zen
+  lua/rust_new_file.lua                 |my-rust-mod-sync|
+  lua/key_guide.lua                     |my-key-guide|
+  lua/key_stats.lua                     |my-key-stats|
+  lua/agent_context.lua                 |my-share|
+  luasnippets/rust.lua                  |my-bevy-snippets|
+  ftplugin/beancount.lua                |my-beancount|
+  doc/my-config.txt                     this manual
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

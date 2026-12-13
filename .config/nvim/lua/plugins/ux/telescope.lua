@@ -44,16 +44,7 @@ return {
     { "<leader>fb",  function() require('telescope.builtin').buffers() end,               desc = "Telescope buffers" },
     { "<leader>fh",  function() require('telescope.builtin').help_tags() end,             desc = "Telescope help tags" },
 
-    -- lsp things
-    { "<leader>lci", function() require('telescope.builtin').lsp_incoming_calls() end,    mode = { 'v', 'n' },                      desc = "LSP find incoming calls" },
-    { "<leader>lco", function() require('telescope.builtin').lsp_outgoing_calls() end,    mode = { 'v', 'n' },                      desc = "LSP find outgoing calls" },
-    { "<leader>li",  function() require('telescope.builtin').lsp_implementations() end,   mode = { 'v', 'n' },                      desc = "LSP find implementation(s)" },
-    { "<leader>ld",  function() require('telescope.builtin').lsp_definitions() end,       mode = { 'v', 'n' },                      desc = "LSP find definition(s)" },
-    { "<leader>ltd", function() require('telescope.builtin').lsp_type_definitions() end,  mode = { 'v', 'n' },                      desc = "LSP find type definition(s)" },
-    { "<leader>lds", function() require('telescope.builtin').lsp_document_symbols() end,  desc = "LSP document symbols (this file)" },
-    { "<leader>lws", function() require('telescope.builtin').lsp_workspace_symbols() end, desc = "LSP workspace symbols" },
-
-    -- treesitter things
-    { "<leader>fa",  function() require('telescope.builtin').treesitter() end,            desc = "List all using treesitter" },
+    -- lsp things (go to definition is <C-]>, see lsp.lua)
+    { "<leader>fs",  function() require('telescope.builtin').lsp_dynamic_workspace_symbols() end, desc = "LSP find symbol in workspace" },
   },
 }

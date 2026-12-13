@@ -34,6 +34,14 @@ return {
     opts = {},
   },
 
+  -- non-LSP tools (LSPs: mason-lspconfig in lsp.lua); installs at startup, not on first use
+  {
+    "WhoIsSethDaniel/mason-tool-installer.nvim",
+    dependencies = { "williamboman/mason.nvim" },
+    event = "VeryLazy",
+    opts = { ensure_installed = { "prettier", "codelldb" } },
+  },
+
 
   -- comments for typescript stuff
   {
